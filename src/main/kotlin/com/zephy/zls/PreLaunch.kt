@@ -9,11 +9,12 @@ import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
 
+const val MOD_ID = "zls"
 private const val RESOURCE_FOLDER = "modules"
 private const val ZJS_DIR = "ZJS"
 
-private val LOGGER = LoggerFactory.getLogger("zls")
-private val LOG_PREFIX = "[ZLS]"
+private val LOGGER = LoggerFactory.getLogger(MOD_ID)
+private val LOG_PREFIX = "[${MOD_ID.uppercase()}]"
 private fun logInfo(message: String) = LOGGER.info("$LOG_PREFIX $message")
 private fun logWarn(message: String, cause: Throwable? = null) =
     if (cause != null) LOGGER.warn("$LOG_PREFIX $message", cause) else LOGGER.warn("$LOG_PREFIX $message")

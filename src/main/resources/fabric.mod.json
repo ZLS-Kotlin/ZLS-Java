@@ -8,8 +8,8 @@
         "Zephy"
     ],
     "contact": {
-        "sources": "https://github.com/ZLS-CT/ZLS-Java",
-        "issues": "https://github.com/ZLS-CT/ZLS-Java/issues"
+        "sources": "https://github.com/ZLS-Kotlin/ZLS-Java",
+        "issues": "https://github.com/ZLS-Kotlin/ZLS-Java/issues"
     },
     "environment": "client",
     "entrypoints": {

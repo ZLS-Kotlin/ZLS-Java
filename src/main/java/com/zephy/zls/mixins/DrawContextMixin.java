@@ -1,8 +1,8 @@
 package com.zephy.zls.mixins;
 
 import com.zephy.zls.DarkHexColorReadabilityOptions;
-import com.zephy.zls.DrawSingleItemStackEvent;
-import com.zephy.zls.ItemRenderData;
+import com.zephy.zls.containertooltip.ClientItemContentsTooltip;
+import com.zephy.zls.containertooltip.TooltipHover;
 import com.zephy.zls.TooltipScreenshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -11,10 +11,7 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositione
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2ic;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -36,34 +33,6 @@ abstract class DrawContextMixin {
     public abstract int guiWidth();
     @Shadow
     public abstract int guiHeight();
-
-    @Inject(
-        method = "item(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;III)V",
-        at = @At("HEAD")
-    )
-    public void drawItem(
-        @Nullable LivingEntity entity,
-        @Nullable Level world,
-        ItemStack itemStack,
-        int x,
-        int y,
-        int seed,
-        CallbackInfo callback
-    ) {
-        if (itemStack.isEmpty()) return;
-
-        int screenX = x;
-        int screenY = y;
-        DrawSingleItemStackEvent.drawSingleItemStack(
-            new ItemRenderData(
-                (GuiGraphicsExtractor)(Object)this,
-                itemStack,
-                screenX,
-                screenY,
-                0
-            )
-        );
-    }
 
     private static final Pattern HEX_PATTERN = Pattern.compile("#([0-9a-fA-F]{6})");
 
