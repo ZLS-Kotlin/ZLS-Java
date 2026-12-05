@@ -43,7 +43,6 @@ import org.joml.Vector4f
 //#endif
 
 object TooltipScreenshot {
-    private const val MOD_ID = "zls"
     private val LAYER_ID = Identifier.fromNamespaceAndPath(MOD_ID, "tooltip_screenshot_capture")
     private const val BASE_PADDING = 4
     private const val TICKS_TO_WAIT = 1
@@ -160,11 +159,11 @@ object TooltipScreenshot {
             it.destroyBuffers()
         }
         //#if MC<26.2
-        //$$return TextureTarget("zls tooltip capture", w, h, true).also { offscreenBacking = it }
+        //$$return TextureTarget("$MOD_ID tooltip capture", w, h, true).also { offscreenBacking = it }
         //#elseif MC<26.3
-        //$$return TextureTarget("zls tooltip capture", w, h, true, GpuFormat.RGBA8_UNORM).also { offscreenBacking = it }
+        //$$return TextureTarget("$MOD_ID tooltip capture", w, h, true, GpuFormat.RGBA8_UNORM).also { offscreenBacking = it }
         //#else
-        return TextureTarget("zls tooltip capture", w, h, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT).also { offscreenBacking = it }
+        return TextureTarget("$MOD_ID tooltip capture", w, h, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT).also { offscreenBacking = it }
         //#endif
     }
 
@@ -315,7 +314,7 @@ object TooltipScreenshot {
         //#endif
 
         val buffer = RenderSystem.getDevice().createBuffer(
-            { "zls tooltip screenshot buffer" },
+            { "$MOD_ID tooltip screenshot buffer" },
             9,
             width.toLong() * height.toLong() * pixelSize,
         )

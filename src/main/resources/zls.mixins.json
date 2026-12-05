@@ -9,7 +9,8 @@
         "ClientTextTooltipAccessor",
         "DrawContextMixin",
         "GameRendererMixin",
-        "GuiRendererMixin"
+        "GuiRendererMixin",
+        "ItemStackMixin"
     ],
     "injectors": {
         "defaultRequire": 1

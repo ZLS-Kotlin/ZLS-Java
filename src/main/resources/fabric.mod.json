@@ -15,6 +15,9 @@
     "entrypoints": {
         "preLaunch": [
             "com.zephy.zls.PreLaunch"
+        ],
+        "client": [
+            "com.zephy.zls.containertooltip.ContainerTooltipClient"
         ]
     },
     "mixins": [

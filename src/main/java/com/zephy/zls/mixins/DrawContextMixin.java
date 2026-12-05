@@ -17,9 +17,11 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,6 +29,10 @@ import java.util.regex.Pattern;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 @Mixin(GuiGraphicsExtractor.class)
 abstract class DrawContextMixin {
+    private static final String CONTENTS_MARKER = "[tooltip_contents]";
+
+    @Shadow private Runnable deferredTooltip;
+
     @Shadow
     public abstract void fill(int i, int j, int k, int l, int m);
     @Shadow
@@ -128,6 +134,65 @@ abstract class DrawContextMixin {
     private void swapTooltipItemFrame(Minecraft minecraft, GuiRenderState guiRenderState, int mouseX, int mouseY, CallbackInfo ci) {
         TooltipScreenshot.lastTooltipItem = TooltipScreenshot.pendingTooltipItem;
         TooltipScreenshot.pendingTooltipItem = ItemStack.EMPTY;
+    }
+
+    @ModifyVariable(
+        method = "tooltip",
+        at = @At("HEAD"),
+        argsOnly = true
+    )
+    private List<ClientTooltipComponent> placeContentsTooltip(List<ClientTooltipComponent> list) {
+        int contentsIdx = -1;
+        int markerIdx = -1;
+        for (int i = 0; i < list.size(); i++) {
+            ClientTooltipComponent c = list.get(i);
+            if (c instanceof ClientItemContentsTooltip) {
+                contentsIdx = i;
+            } else if (markerIdx < 0 && c instanceof ClientTextTooltipAccessor accessor) {
+                StringBuilder sb = new StringBuilder();
+                accessor.getText().accept((index, style, codePoint) -> {
+                    sb.appendCodePoint(codePoint);
+                    return true;
+                });
+                if (sb.toString().contains(CONTENTS_MARKER)) markerIdx = i;
+            }
+        }
+        if (contentsIdx < 0) return list;
+
+        List<ClientTooltipComponent> out = new ArrayList<>(list);
+        ClientTooltipComponent contents = out.remove(contentsIdx);
+
+        int finalIdx;
+        if (markerIdx >= 0) {
+            int target = contentsIdx < markerIdx ? markerIdx - 1 : markerIdx;
+            out.set(target, contents);
+            finalIdx = target;
+        } else {
+            out.add(contents);
+            finalIdx = out.size() - 1;
+        }
+
+        ((ClientItemContentsTooltip) contents).setAfterTitle(finalIdx == 1);
+        return out;
+    }
+
+    @Inject(
+        method = "extractDeferredElements",
+        at = @At("HEAD")
+    )
+    private void zls$extractDeferredTooltipHead(int mx, int my, float a, CallbackInfo ci) {
+        if (TooltipHover.isPaused() && !TooltipHover.busy) {
+            this.deferredTooltip = null;
+        }
+        TooltipHover.head((GuiGraphicsExtractor)(Object)this, mx, my);
+    }
+
+    @Inject(
+        method = "extractDeferredElements",
+        at = @At("RETURN")
+    )
+    private void zls$extractDeferredTooltipTail(int mx, int my, float a, CallbackInfo ci) {
+        TooltipHover.tail((GuiGraphicsExtractor)(Object)this, mx, my, a);
     }
 
     @Inject(
