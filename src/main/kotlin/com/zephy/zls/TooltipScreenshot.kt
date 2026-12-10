@@ -7,7 +7,6 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.zephy.zls.mixins.AbstractContainerScreenAccessor
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
-import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -40,6 +39,10 @@ import net.minecraft.util.Util
 import com.mojang.renderpearl.api.GpuFormat
 //#endif
 import org.joml.Vector4f
+//#endif
+
+//#if MC<26.4
+//$$import net.minecraft.client.DeltaTracker
 //#endif
 
 object TooltipScreenshot {
@@ -103,14 +106,23 @@ object TooltipScreenshot {
         val screen = Minecraft.getInstance().gui.screen()
         //#endif
         if (screen is AbstractContainerScreen<*>) {
-            val slot = (screen as AbstractContainerScreenAccessor).hoveredSlot
+            //#if MC<26.4
+            //$$val slot = (screen as AbstractContainerScreenAccessor).hoveredSlot
+            //#else
+            val slot = (screen as AbstractContainerScreenAccessor).`zls$getHoveredSlot`()?.slot()
+            //#endif
             val slotStack = slot?.item?.takeIf { !it.isEmpty }
             if (slotStack != null) return slotStack
         }
         return lastTooltipItem.takeIf { !it.isEmpty }
     }
 
-    private fun extract(graphics: GuiGraphicsExtractor, deltaTracker: DeltaTracker) {
+    private fun extract(
+        graphics: GuiGraphicsExtractor,
+        //#if MC<26.4
+        //$$deltaTracker: DeltaTracker,
+        //#endif
+    ) {
         lastExtractor = graphics
         val itemStack = pendingItem ?: return
         if (boundsReady) return
@@ -214,8 +226,11 @@ object TooltipScreenshot {
         }
 
         extractor.tooltip(font, components, padding, padding, OffscreenTooltipPositioner, drawTooltipStyle,
-            //#if MC>=26.3
-            true
+            //#if MC<26.3
+            //#elseif MC<26.4
+            //$$true
+            //#else
+            1
             //#endif
         )
         captureTarget = target
@@ -322,7 +337,7 @@ object TooltipScreenshot {
         //#if MC<26.2
         //$$val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
         //#endif
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(sourceTexture, buffer, 0L, {
+        val readback = Runnable {
             buffer.use { buffer ->
                 //#if MC<26.2
                 //$$commandEncoder.mapBuffer(buffer, true, false)
@@ -342,7 +357,13 @@ object TooltipScreenshot {
                         callback(image)
                     }
             }
-        }, 0)
+        }
+        //#if MC<26.4
+        //$$RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(sourceTexture, buffer, 0L, readback, 0)
+        //#else
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(sourceTexture, buffer, 0L, 0)
+        RenderSystem.queueFencedTask(readback)
+        //#endif
     }
 
     fun reset() {

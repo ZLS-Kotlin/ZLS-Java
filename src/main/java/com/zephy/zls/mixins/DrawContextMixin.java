@@ -58,8 +58,11 @@ abstract class DrawContextMixin {
         int y,
         ClientTooltipPositioner clientTooltipPositioner,
         Identifier identifier,
-        //#if MC>=26.3
-        boolean extraSpaceAfterFirstLine,
+        //#if MC<26.3
+        //#elseif MC<26.4
+        //$$boolean extraSpaceAfterFirstLine,
+        //#else
+        int extraSpaceAfterFirstLine,
         //#endif
         CallbackInfo ci
     ) {
@@ -180,19 +183,39 @@ abstract class DrawContextMixin {
         method = "extractDeferredElements",
         at = @At("HEAD")
     )
-    private void zls$extractDeferredTooltipHead(int mx, int my, float a, CallbackInfo ci) {
+    private void zls$extractDeferredTooltipHead(
+        //#if MC<26.4
+        //$$int mx, int my, float a,
+        //#endif
+        CallbackInfo ci
+    ) {
+        GuiGraphicsExtractor self = (GuiGraphicsExtractor)(Object)this;
         if (TooltipHover.isPaused() && !TooltipHover.busy) {
             this.deferredTooltip = null;
         }
-        TooltipHover.head((GuiGraphicsExtractor)(Object)this, mx, my);
+        //#if MC<26.4
+        //$$TooltipHover.head(self, mx, my);
+        //#else
+        TooltipHover.head(self, self.mouseX(), self.mouseY());
+        //#endif
     }
 
     @Inject(
         method = "extractDeferredElements",
         at = @At("RETURN")
     )
-    private void zls$extractDeferredTooltipTail(int mx, int my, float a, CallbackInfo ci) {
-        TooltipHover.tail((GuiGraphicsExtractor)(Object)this, mx, my, a);
+    private void zls$extractDeferredTooltipTail(
+        //#if MC<26.4
+        //$$int mx, int my, float a,
+        //#endif
+        CallbackInfo ci
+    ) {
+        GuiGraphicsExtractor self = (GuiGraphicsExtractor)(Object)this;
+        //#if MC<26.4
+        //$$TooltipHover.tail(self, mx, my, a);
+        //#else
+        TooltipHover.tail(self, self.mouseX(), self.mouseY(), self.partialTicks());
+        //#endif
     }
 
     @Inject(

@@ -3,11 +3,16 @@ package com.zephy.zls.containertooltip;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.NonNullList;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
+
+//#if MC<26.4
+//$$import net.minecraft.client.renderer.RenderPipelines;
+//#else
+import net.minecraft.client.gui.GuiPipeline;
+//#endif
 
 public class ClientItemContentsTooltip implements ClientTooltipComponent {
     private static final Identifier BACKGROUND = Identifier.fromNamespaceAndPath("zls", "container/background");
@@ -53,8 +58,14 @@ public class ClientItemContentsTooltip implements ClientTooltipComponent {
         int startX = x + (width - this.getWidth(font)) / 2;
         int startY = y + this.topPad;
 
+        //#if MC<26.4
+        //$$var pipeline = RenderPipelines.GUI_TEXTURED;
+        //#else
+        var pipeline = GuiPipeline.TEXTURED;
+        //#endif
+
         int color = this.tint == -1 ? -1 : ARGB.opaque(this.tint);
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+        graphics.blitSprite(pipeline,
             BACKGROUND,
             startX,
             startY,
@@ -67,7 +78,7 @@ public class ClientItemContentsTooltip implements ClientTooltipComponent {
             for (int col = 0; col < this.gridWidth; col++) {
                 int slotX = startX + BORDER + col * SLOT_SIZE;
                 int slotY = startY + BORDER + row * SLOT_SIZE;
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT, slotX, slotY, SLOT_SIZE, SLOT_SIZE);
+                graphics.blitSprite(pipeline, SLOT, slotX, slotY, SLOT_SIZE, SLOT_SIZE);
 
                 int index = row * this.gridWidth + col;
                 if (index < this.items.size()) {
@@ -88,7 +99,7 @@ public class ClientItemContentsTooltip implements ClientTooltipComponent {
             int row = selected / this.gridWidth;
             int slotX = startX + BORDER + col * SLOT_SIZE;
             int slotY = startY + BORDER + row * SLOT_SIZE;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SELECTION, slotX - 3, slotY - 3, 24, 24);
+            graphics.blitSprite(pipeline, SELECTION, slotX - 3, slotY - 3, 24, 24);
         }
     }
 }

@@ -14,6 +14,7 @@ rootProject.name = "ZLS"
 rootProject.buildFileName = "root.gradle.kts"
 
 val versionList = listOf(
+    "26.4-fabric",
     "26.3-fabric",
     "26.2-fabric",
 )

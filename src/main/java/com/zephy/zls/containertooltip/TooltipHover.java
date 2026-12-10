@@ -98,7 +98,11 @@ public final class TooltipHover {
         busy = true;
         try {
             g.setTooltipForNextFrame(Minecraft.getInstance().font, h, mx, my);
-            g.extractDeferredElements(mx, my, a);
+            //#if MC<26.4
+            //$$g.extractDeferredElements(mx, my, a);
+            //#else
+            g.extractDeferredElements();
+            //#endif
         } finally {
             busy = false;
         }

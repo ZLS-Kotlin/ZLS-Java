@@ -1,14 +1,26 @@
 package com.zephy.zls.mixins;
 
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.gen.Accessor;
+
+//#if MC<26.4
+//$$import org.spongepowered.asm.mixin.gen.Accessor;
+//$$import net.minecraft.world.inventory.Slot;
+//#else
+import org.spongepowered.asm.mixin.gen.Invoker;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+//#endif
 
 @Mixin(AbstractContainerScreen.class)
 public interface AbstractContainerScreenAccessor {
-    @Accessor("hoveredSlot")
+    //#if MC<26.4
+    //$$@Accessor("hoveredSlot")
+    //$$@Nullable
+    //$$Slot getHoveredSlot();
+    //#else
+    @Invoker("getHoveredSlot")
     @Nullable
-    Slot getHoveredSlot();
+    SlotWidget zls$getHoveredSlot();
+    //#endif
 }
