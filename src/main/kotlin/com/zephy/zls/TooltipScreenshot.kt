@@ -18,16 +18,11 @@ import net.minecraft.resources.Identifier
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
-import java.awt.Image
-import java.awt.Toolkit
-import java.awt.datatransfer.DataFlavor
-import java.awt.datatransfer.Transferable
-import java.awt.datatransfer.UnsupportedFlavorException
 import javax.imageio.ImageIO
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
-import java.awt.datatransfer.SystemFlavorMap
 import net.minecraft.util.Util
+import com.zephy.zls.clipboard.ClipboardProcess
 
 //#if MC<26.2
 //$$import com.zephy.zls.mixins.GameRendererMixin
@@ -66,7 +61,6 @@ object TooltipScreenshot {
     private var readbackTarget: RenderTarget? = null
     private var readbackTicksWaited = -1
     private var padding = BASE_PADDING
-    private var pngNativeFlavorRegistered = false
 
     @JvmField
     var captureTarget: RenderTarget? = null
@@ -392,43 +386,12 @@ object TooltipScreenshot {
         return outputStream.toByteArray()
     }
 
-    private fun registerPngNativeFlavor() {
-        if (pngNativeFlavorRegistered) return
-        pngNativeFlavorRegistered = true
+    private fun setClipboard(pngBytes: ByteArray) {
         try {
-            val flavorMap = SystemFlavorMap.getDefaultFlavorMap() as SystemFlavorMap
-            flavorMap.addUnencodedNativeForFlavor(ImageSelection.PNG_FLAVOR, "PNG")
-            flavorMap.addFlavorForUnencodedNative("PNG", ImageSelection.PNG_FLAVOR)
+            ClipboardProcess.copyPng(pngBytes)
         } catch (e: Exception) {
+            System.err.println("[ZLS] Copying the tooltip screenshot to the clipboard failed.")
             e.printStackTrace()
-        }
-    }
-
-    fun setClipboard(pngBytes: ByteArray) {
-        val image = ImageIO.read(java.io.ByteArrayInputStream(pngBytes)) ?: return
-        registerPngNativeFlavor()
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(ImageSelection(image, pngBytes), null)
-    }
-
-    private class ImageSelection(
-        private val image: Image,
-        private val pngBytes: ByteArray
-    ) : Transferable {
-        companion object {
-            val PNG_FLAVOR: DataFlavor = DataFlavor("image/png; class=java.io.InputStream", "PNG Image")
-        }
-
-        override fun getTransferDataFlavors(): Array<DataFlavor> =
-            arrayOf(PNG_FLAVOR, DataFlavor.imageFlavor)
-
-        override fun isDataFlavorSupported(flavor: DataFlavor) =
-            flavor.equals(PNG_FLAVOR) || flavor.equals(DataFlavor.imageFlavor)
-
-        @Throws(UnsupportedFlavorException::class)
-        override fun getTransferData(flavor: DataFlavor): Any = when {
-            flavor.equals(PNG_FLAVOR) -> java.io.ByteArrayInputStream(pngBytes)
-            flavor.equals(DataFlavor.imageFlavor) -> image
-            else -> throw UnsupportedFlavorException(flavor)
         }
     }
 }
