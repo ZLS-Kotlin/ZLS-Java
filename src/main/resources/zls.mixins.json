@@ -10,7 +10,8 @@
         "DrawContextMixin",
         "GameRendererMixin",
         "GuiRendererMixin",
-        "ItemStackMixin"
+        "ItemStackMixin",
+        "MouseHandlerMixin"
     ],
     "injectors": {
         "defaultRequire": 1

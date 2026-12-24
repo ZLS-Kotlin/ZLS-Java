@@ -4,11 +4,13 @@ import com.zephy.zls.DarkHexColorReadabilityOptions;
 import com.zephy.zls.containertooltip.ClientItemContentsTooltip;
 import com.zephy.zls.containertooltip.TooltipHover;
 import com.zephy.zls.TooltipScreenshot;
+import com.zephy.zls.TooltipScroll;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
@@ -32,6 +34,7 @@ abstract class DrawContextMixin {
     private static final String CONTENTS_MARKER = "[tooltip_contents]";
 
     @Shadow private Runnable deferredTooltip;
+    @Shadow private Style hoveredTextStyle;
 
     @Shadow
     public abstract void fill(int i, int j, int k, int l, int m);
@@ -137,6 +140,16 @@ abstract class DrawContextMixin {
     private void swapTooltipItemFrame(Minecraft minecraft, GuiRenderState guiRenderState, int mouseX, int mouseY, CallbackInfo ci) {
         TooltipScreenshot.lastTooltipItem = TooltipScreenshot.pendingTooltipItem;
         TooltipScreenshot.pendingTooltipItem = ItemStack.EMPTY;
+        TooltipScroll.beginFrame();
+    }
+
+    @ModifyVariable(
+        method = "tooltip",
+        at = @At("HEAD"),
+        argsOnly = true
+    )
+    private ClientTooltipPositioner scrollTooltip(ClientTooltipPositioner positioner, Font font, List<ClientTooltipComponent> list) {
+        return TooltipScroll.wrap(positioner, list, this.hoveredTextStyle);
     }
 
     @ModifyVariable(
@@ -160,9 +173,14 @@ abstract class DrawContextMixin {
                 if (sb.toString().contains(CONTENTS_MARKER)) markerIdx = i;
             }
         }
-        if (contentsIdx < 0) return list;
+        if (contentsIdx < 0 && markerIdx < 0) return list;
 
         List<ClientTooltipComponent> out = new ArrayList<>(list);
+        if (contentsIdx < 0) {
+            out.remove(markerIdx);
+            return out;
+        }
+
         ClientTooltipComponent contents = out.remove(contentsIdx);
 
         int finalIdx;
