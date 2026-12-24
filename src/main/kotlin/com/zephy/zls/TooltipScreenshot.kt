@@ -15,6 +15,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.core.component.DataComponents
 import net.minecraft.resources.Identifier
+import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
@@ -93,21 +94,23 @@ object TooltipScreenshot {
         return false
     }
 
-    fun getHoveredItemStack(): ItemStack? {
+    fun getHoveredSlot(): Slot? {
         //#if MC<26.2
         //$$val screen = Minecraft.getInstance().screen
         //#else
         val screen = Minecraft.getInstance().gui.screen()
         //#endif
-        if (screen is AbstractContainerScreen<*>) {
-            //#if MC<26.4
-            //$$val slot = (screen as AbstractContainerScreenAccessor).hoveredSlot
-            //#else
-            val slot = (screen as AbstractContainerScreenAccessor).`zls$getHoveredSlot`()?.slot()
-            //#endif
-            val slotStack = slot?.item?.takeIf { !it.isEmpty }
-            if (slotStack != null) return slotStack
-        }
+        if (screen !is AbstractContainerScreen<*>) return null
+        //#if MC<26.4
+        //$$return (screen as AbstractContainerScreenAccessor).hoveredSlot
+        //#else
+        return (screen as AbstractContainerScreenAccessor).`zls$getHoveredSlot`()?.slot()
+        //#endif
+    }
+
+    fun getHoveredItemStack(): ItemStack? {
+        val slotStack = getHoveredSlot()?.item?.takeIf { !it.isEmpty }
+        if (slotStack != null) return slotStack
         return lastTooltipItem.takeIf { !it.isEmpty }
     }
 
@@ -130,7 +133,7 @@ object TooltipScreenshot {
         val textLines = itemStack.getTooltipLines(tooltipContext, player, tooltipFlag)
 
         val components = mutableListOf<ClientTooltipComponent>()
-        itemStack.item.getTooltipImage(itemStack).ifPresent { components.add(ClientTooltipComponent.create(it)) }
+        itemStack.tooltipImage.ifPresent { components.add(ClientTooltipComponent.create(it)) }
         textLines.forEach {
             components.add(ClientTooltipComponent.create(it.visualOrderText))
         }
