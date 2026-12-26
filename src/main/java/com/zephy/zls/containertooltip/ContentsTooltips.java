@@ -1,7 +1,9 @@
 package com.zephy.zls.containertooltip;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -12,10 +14,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class ContentsTooltips {
@@ -25,12 +27,9 @@ public final class ContentsTooltips {
 
     private static final List<Provider> PROVIDERS = new CopyOnWriteArrayList<>();
 
-    private static final Map<CustomData, List<ItemStack>> CACHE = new LinkedHashMap<>(64, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<CustomData, List<ItemStack>> eldest) {
-            return this.size() > 128;
-        }
-    };
+    private record CachedContents(CustomData data, RegistryAccess registries, List<ItemStack> items) { }
+
+    private static final Map<ItemStack, CachedContents> CACHE = new WeakHashMap<>();
 
     private ContentsTooltips() { }
 
@@ -60,13 +59,20 @@ public final class ContentsTooltips {
 
     public static List<ItemStack> fromCustomData(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        if (data == null || Minecraft.getInstance().level == null) return List.of();
-        return CACHE.computeIfAbsent(data, ContentsTooltips::parse);
+        ClientLevel level = Minecraft.getInstance().level;
+        if (data == null || level == null) return List.of();
+
+        RegistryAccess registries = level.registryAccess();
+        CachedContents cached = CACHE.get(stack);
+        if (cached == null || cached.data() != data || cached.registries() != registries) {
+            cached = new CachedContents(data, registries, parse(data, registries));
+            CACHE.put(stack, cached);
+        }
+        return cached.items();
     }
 
-    private static List<ItemStack> parse(CustomData data) {
-        RegistryOps<Tag> ops = Minecraft.getInstance().level.registryAccess()
-            .createSerializationContext(NbtOps.INSTANCE);
+    private static List<ItemStack> parse(CustomData data, RegistryAccess registries) {
+        RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
         ListTag list = data.copyTag().getList(ITEMS_KEY).orElse(null);
         if (list == null) return List.of();
 

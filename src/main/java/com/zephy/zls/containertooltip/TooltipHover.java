@@ -27,11 +27,7 @@ public final class TooltipHover {
         pinned = live;
         pinX = mouseX;
         pinY = mouseY;
-        //#if MC<26.2
-        //$$pinScreen = Minecraft.getInstance().screen;
-        //#else
         pinScreen = Minecraft.getInstance().gui.screen();
-        //#endif
         return true;
     }
 
@@ -75,11 +71,7 @@ public final class TooltipHover {
         candidate = ItemStack.EMPTY;
         hovered = ItemStack.EMPTY;
         if (!isPaused()) return;
-        //#if MC<26.2
-        //$$if (Minecraft.getInstance().screen != pinScreen) {
-        //#else
         if (Minecraft.getInstance().gui.screen() != pinScreen) {
-        //#endif
             pinned = ItemStack.EMPTY;
             return;
         }

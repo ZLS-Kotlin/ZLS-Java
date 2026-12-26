@@ -4,6 +4,7 @@ import com.zephy.zls.containertooltip.TooltipHover
 import com.zephy.zls.mixins.ClientTextTooltipAccessor
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner
 import net.minecraft.network.chat.Style
 import org.joml.Vector2i
 
@@ -42,7 +43,7 @@ object TooltipScroll {
         components: List<ClientTooltipComponent>,
         hoveredStyle: Style?,
     ): ClientTooltipPositioner {
-        if (positioner === OffscreenTooltipPositioner) return positioner
+        if (positioner !is DefaultTooltipPositioner) return positioner
         return ClientTooltipPositioner { screenWidth, screenHeight, x, y, tooltipWidth, tooltipHeight ->
             val position = positioner.positionTooltip(screenWidth, screenHeight, x, y, tooltipWidth, tooltipHeight)
             val maxOffset = tooltipHeight + SCREEN_MARGIN * 2 - screenHeight

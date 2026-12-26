@@ -34,7 +34,7 @@ public final class ClipboardProcess {
             javaExecutable(),
             "-Djava.awt.headless=false",
             "-Dapple.awt.UIElement=true",
-            "-Xmx64m",
+            "-Xmx256m",
             "-cp", helperClasspath().toString(),
             HELPER_CLASS
         );

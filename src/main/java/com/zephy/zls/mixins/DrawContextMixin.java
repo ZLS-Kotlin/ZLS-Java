@@ -5,6 +5,7 @@ import com.zephy.zls.containertooltip.ClientItemContentsTooltip;
 import com.zephy.zls.containertooltip.TooltipHover;
 import com.zephy.zls.TooltipScreenshot;
 import com.zephy.zls.TooltipScroll;
+import com.zephy.zls.TooltipText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -12,7 +13,6 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositione
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Vector2ic;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,8 +25,6 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 @Mixin(GuiGraphicsExtractor.class)
@@ -42,8 +40,6 @@ abstract class DrawContextMixin {
     public abstract int guiWidth();
     @Shadow
     public abstract int guiHeight();
-
-    private static final Pattern HEX_PATTERN = Pattern.compile("#([0-9a-fA-F]{6})");
 
     @Inject(
         method = "tooltip",
@@ -65,13 +61,20 @@ abstract class DrawContextMixin {
         //#elseif MC<26.4
         //$$boolean extraSpaceAfterFirstLine,
         //#else
-        int extraSpaceAfterFirstLine,
+        int titleLineCount,
         //#endif
         CallbackInfo ci
     ) {
         if (!DarkHexColorReadabilityOptions.GetIsEnabled()) return;
         int width = 0;
-        int height = list.size() == 1 ? -2 : 0;
+        //#if MC<26.3
+        //$$int gapIndex = list.size() == 1 ? -1 : 0;
+        //#elseif MC<26.4
+        //$$int gapIndex = extraSpaceAfterFirstLine && list.size() != 1 ? 0 : -1;
+        //#else
+        int gapIndex = titleLineCount < list.size() ? titleLineCount - 1 : -1;
+        //#endif
+        int height = gapIndex < 0 ? -2 : 0;
 
         for (ClientTooltipComponent component : list) {
             int w = component.getWidth(font);
@@ -95,42 +98,18 @@ abstract class DrawContextMixin {
         for (int i = 0; i < list.size(); i++) {
             ClientTooltipComponent component = list.get(i);
 
-            if (component instanceof ClientTextTooltipAccessor accessor) {
-                FormattedCharSequence sequence = accessor.getText();
-                StringBuilder textBuilder = new StringBuilder();
-                sequence.accept((index, style, codePoint) -> {
-                    textBuilder.appendCodePoint(codePoint);
-                    return true;
-                });
-                String text = textBuilder.toString();
-                Matcher matcher = HEX_PATTERN.matcher(text);
-
-                while (matcher.find()) {
-                    String hexColor = matcher.group(1);
-                    int colorInt = Integer.parseInt(hexColor, 16);
-                    if (isDarkColor(colorInt)) {
-                        int padding = 1;
-                        this.fill(
-                            px - (2 * padding),
-                            lineY - padding,
-                            px + width + (2 * padding),
-                            lineY + component.getHeight(font) - padding,
-                            DarkHexColorReadabilityOptions.GetBackgroundColorInt()
-                        );
-                    }
-                }
-                lineY += component.getHeight(font) + (i == 0 ? 2 : 0);
+            if (component instanceof ClientTextTooltipAccessor accessor && TooltipText.hasDarkHexColor(accessor.getText())) {
+                int padding = 1;
+                this.fill(
+                    px - (2 * padding),
+                    lineY - padding,
+                    px + width + (2 * padding),
+                    lineY + component.getHeight(font) - padding,
+                    DarkHexColorReadabilityOptions.GetBackgroundColorInt()
+                );
             }
+            lineY += component.getHeight(font) + (i == gapIndex ? 2 : 0);
         }
-    }
-
-    private boolean isDarkColor(int rgb) {
-        int r = (rgb >> 16) & 0xFF;
-        int g = (rgb >> 8) & 0xFF;
-        int b = rgb & 0xFF;
-
-        double luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
-        return luminance < DarkHexColorReadabilityOptions.GetLuminanceThreshold();
     }
 
     @Inject(
@@ -165,12 +144,7 @@ abstract class DrawContextMixin {
             if (c instanceof ClientItemContentsTooltip) {
                 contentsIdx = i;
             } else if (markerIdx < 0 && c instanceof ClientTextTooltipAccessor accessor) {
-                StringBuilder sb = new StringBuilder();
-                accessor.getText().accept((index, style, codePoint) -> {
-                    sb.appendCodePoint(codePoint);
-                    return true;
-                });
-                if (sb.toString().contains(CONTENTS_MARKER)) markerIdx = i;
+                if (TooltipText.contains(accessor.getText(), CONTENTS_MARKER)) markerIdx = i;
             }
         }
         if (contentsIdx < 0 && markerIdx < 0) return list;

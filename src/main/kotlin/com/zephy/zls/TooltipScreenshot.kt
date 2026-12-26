@@ -2,7 +2,6 @@ package com.zephy.zls
 
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.pipeline.TextureTarget
-import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.zephy.zls.mixins.AbstractContainerScreenAccessor
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
@@ -14,6 +13,7 @@ import net.minecraft.client.gui.render.GuiRenderer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.core.component.DataComponents
+import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.Item
@@ -23,19 +23,15 @@ import javax.imageio.ImageIO
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import net.minecraft.util.Util
+import kotlin.math.ceil
 import com.zephy.zls.clipboard.ClipboardProcess
 
-//#if MC<26.2
-//$$import com.zephy.zls.mixins.GameRendererMixin
-//$$import net.minecraft.client.renderer.fog.FogRenderer
-//#else
 //#if MC<26.3
 //$$import com.mojang.blaze3d.GpuFormat
 //#else
 import com.mojang.renderpearl.api.GpuFormat
 //#endif
 import org.joml.Vector4f
-//#endif
 
 //#if MC<26.4
 //$$import net.minecraft.client.DeltaTracker
@@ -46,11 +42,7 @@ object TooltipScreenshot {
     private const val BASE_PADDING = 4
     private const val TICKS_TO_WAIT = 1
     private const val MAX_TEXTURE_DIM = 8192
-    //#if MC<26.2
-    //$$private const val CLEAR_VALUE = 0
-    //#else
     private val CLEAR_VALUE = Vector4f(0f, 0f, 0f, 0f)
-    //#endif
 
     private var registered = false
     private var pendingItem: ItemStack? = null
@@ -65,6 +57,8 @@ object TooltipScreenshot {
 
     @JvmField
     var captureTarget: RenderTarget? = null
+    @JvmField
+    var captureScale = 1f
     @JvmField
     var lastTooltipItem: ItemStack = ItemStack.EMPTY
     @JvmField
@@ -95,11 +89,7 @@ object TooltipScreenshot {
     }
 
     fun getHoveredSlot(): Slot? {
-        //#if MC<26.2
-        //$$val screen = Minecraft.getInstance().screen
-        //#else
         val screen = Minecraft.getInstance().gui.screen()
-        //#endif
         if (screen !is AbstractContainerScreen<*>) return null
         //#if MC<26.4
         //$$return (screen as AbstractContainerScreenAccessor).hoveredSlot
@@ -133,9 +123,11 @@ object TooltipScreenshot {
         val textLines = itemStack.getTooltipLines(tooltipContext, player, tooltipFlag)
 
         val components = mutableListOf<ClientTooltipComponent>()
-        itemStack.tooltipImage.ifPresent { components.add(ClientTooltipComponent.create(it)) }
         textLines.forEach {
             components.add(ClientTooltipComponent.create(it.visualOrderText))
+        }
+        itemStack.tooltipImage.ifPresent {
+            components.add(if (components.isEmpty()) 0 else 1, ClientTooltipComponent.create(it))
         }
 
         drawTooltipStyle = itemStack.get(DataComponents.TOOLTIP_STYLE)
@@ -152,11 +144,15 @@ object TooltipScreenshot {
         }
 
         val guiScale = mc.window.guiScale.toDouble()
-        val styleSlack = if (drawTooltipStyle != null) 24 else 0
-        val pw = (kotlin.math.ceil((textWidth + padding * 2) * guiScale).toInt() + 8 + styleSlack).coerceIn(1, MAX_TEXTURE_DIM)
-        val ph = (kotlin.math.ceil((tempHeight + padding * 2) * guiScale).toInt() + 8 + styleSlack).coerceIn(1, MAX_TEXTURE_DIM)
+        val slack = 8 + if (drawTooltipStyle != null) 24 else 0
+        val fullWidth = textWidth + padding * 2
+        val fullHeight = tempHeight + padding * 2
+        val scale = minOf(guiScale, (MAX_TEXTURE_DIM - slack - 1).toDouble() / maxOf(fullWidth, fullHeight, 1))
+        val pw = (ceil(fullWidth * scale).toInt() + slack).coerceAtLeast(1)
+        val ph = (ceil(fullHeight * scale).toInt() + slack).coerceAtLeast(1)
+        captureScale = scale.toFloat()
 
-        captureBounds = intArrayOf(0, 0, pw, ph)
+        captureBounds = intArrayOf(pw, ph)
         drawFont = font
         drawComponents = components
         boundsReady = true
@@ -167,9 +163,7 @@ object TooltipScreenshot {
             if (it.width == w && it.height == h) return it
             it.destroyBuffers()
         }
-        //#if MC<26.2
-        //$$return TextureTarget("$MOD_ID tooltip capture", w, h, true).also { offscreenBacking = it }
-        //#elseif MC<26.3
+        //#if MC<26.3
         //$$return TextureTarget("$MOD_ID tooltip capture", w, h, true, GpuFormat.RGBA8_UNORM).also { offscreenBacking = it }
         //#else
         return TextureTarget("$MOD_ID tooltip capture", w, h, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT).also { offscreenBacking = it }
@@ -202,12 +196,12 @@ object TooltipScreenshot {
         if (!readyToCapture) return
         readyToCapture = false
 
-        val extractor = lastExtractor ?: return
-        val font = drawFont ?: return
-        val components = drawComponents ?: return
-        val bounds = captureBounds ?: return
+        val extractor = lastExtractor ?: return reset()
+        val font = drawFont ?: return reset()
+        val components = drawComponents ?: return reset()
+        val bounds = captureBounds ?: return reset()
 
-        val target = ensureOffscreenTarget(bounds[2], bounds[3])
+        val target = ensureOffscreenTarget(bounds[0], bounds[1])
 
         val colorTexture = target.colorTextureView!!.texture()
         val depthTexture = target.depthTextureView?.texture()
@@ -232,12 +226,7 @@ object TooltipScreenshot {
         )
         captureTarget = target
         try {
-            //#if MC<26.2
-            //$$val fogRenderer = (Minecraft.getInstance().gameRenderer as GameRendererMixin).`zls$getFogRenderer`()
-            //$$guiRenderer.render(fogRenderer.getBuffer(FogRenderer.FogMode.NONE))
-            //#else
             guiRenderer.render()
-            //#endif
         } finally {
             captureTarget = null
         }
@@ -247,83 +236,73 @@ object TooltipScreenshot {
     }
 
     private fun finishCapture() {
-        val bounds = captureBounds
         val target = readbackTarget
         reset()
+        if (target == null) return
 
-        if (bounds == null || target == null) return
-        var (x, y, w, h) = bounds
+        readPixels(target) { pixels, width, height ->
+            Util.ioPool().execute { copyToClipboard(pixels, width, height) }
+        }
+    }
 
-        if (x < 0) {
-            w += x
-            x = 0
-        }
-        if (y < 0) {
-            h += y
-            y = 0
-        }
-        if (x + w > target.width) {
-            w = target.width - x
-        }
-        if (y + h > target.height) {
-            h = target.height - y
-        }
-        if (w <= 0 || h <= 0) return
-
-        takeScreenshotPreservingAlpha(target) { screenshot ->
-            try {
-                val cropped = NativeImage(w, h, false)
-                cropped.use { cropped ->
-                    screenshot.resizeSubRectTo(x, y, w, h, cropped)
-                    val imageBounds = findImageBounds(cropped)
-                    val finalImage = if (imageBounds != null) {
-                        NativeImage(imageBounds[2], imageBounds[3], false).also { trimmed ->
-                            cropped.copyRect(trimmed, imageBounds[0], imageBounds[1], 0, 0, imageBounds[2], imageBounds[3], false, false)
-                        }
-                    } else cropped
-                    val pngBytes = nativeImageToPngBytes(finalImage)
-                    if (finalImage != cropped) {
-                        finalImage.close()
-                    }
-                    Util.ioPool().execute { setClipboard(pngBytes) }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                screenshot.close()
+    private fun copyToClipboard(pixels: IntArray, width: Int, height: Int) {
+        try {
+            ClipboardProcess.copyPng(encodePng(pixels, width, height))
+        } catch (e: Exception) {
+            System.err.println("[ZLS] Copying the tooltip screenshot to the clipboard failed.")
+            e.printStackTrace()
+            val minecraft = Minecraft.getInstance()
+            minecraft.execute {
+                minecraft.player?.sendSystemMessage(Component.literal("§c[ZLS] Copying the tooltip screenshot to the clipboard failed: ${e.message}"))
             }
         }
     }
 
-    private fun findImageBounds(image: NativeImage): IntArray? {
-        var minX = image.width
-        var minY = image.height
+    private fun encodePng(pixels: IntArray, width: Int, height: Int): ByteArray {
+        var minX = width
+        var minY = height
         var maxX = -1
         var maxY = -1
-        for (py in 0 until image.height) {
-            for (px in 0 until image.width) {
-                val alpha = (image.getPixel(px, py) ushr 24) and 0xFF
-                if (alpha != 0) {
-                    if (px < minX) minX = px
-                    if (py < minY) minY = py
-                    if (px > maxX) maxX = px
-                    if (py > maxY) maxY = py
-                }
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (pixels[y * width + x] ushr 24 == 0) continue
+                if (x < minX) minX = x
+                if (x > maxX) maxX = x
+                if (y < minY) minY = y
+                if (y > maxY) maxY = y
             }
         }
-        return if (maxX < minX || maxY < minY) null else intArrayOf(minX, minY, maxX - minX + 1, maxY - minY + 1)
+        if (maxX < 0) {
+            minX = 0
+            minY = 0
+            maxX = width - 1
+            maxY = height - 1
+        }
+
+        val imageWidth = maxX - minX + 1
+        val imageHeight = maxY - minY + 1
+        val image = BufferedImage(imageWidth, imageHeight, BufferedImage.TYPE_INT_ARGB)
+        val row = IntArray(imageWidth)
+        for (y in 0 until imageHeight) {
+            val sourceRow = (maxY - y) * width + minX
+            for (x in 0 until imageWidth) {
+                val abgr = pixels[sourceRow + x]
+                row[x] = (abgr and 0xFF00FF00.toInt()) or (abgr shr 16 and 0xFF) or (abgr and 0xFF shl 16)
+            }
+            image.setRGB(0, y, imageWidth, 1, row, 0, imageWidth)
+        }
+
+        val outputStream = ByteArrayOutputStream()
+        ImageIO.write(image, "png", outputStream)
+        return outputStream.toByteArray()
     }
 
-    private fun takeScreenshotPreservingAlpha(target: RenderTarget, callback: (NativeImage) -> Unit) {
+    private fun readPixels(target: RenderTarget, callback: (IntArray, Int, Int) -> Unit) {
         val sourceTexture = target.colorTexture ?: throw IllegalStateException("Tried to capture screenshot of an incomplete framebuffer.")
         val width = target.width
         val height = target.height
 
-        //#if MC<26.2
-        //$$val pixelSize = sourceTexture.format.pixelSize()
-        //#else
         val pixelSize = sourceTexture.format.blockSize()
-        //#endif
 
         val buffer = RenderSystem.getDevice().createBuffer(
             { "$MOD_ID tooltip screenshot buffer" },
@@ -331,27 +310,13 @@ object TooltipScreenshot {
             width.toLong() * height.toLong() * pixelSize,
         )
 
-        //#if MC<26.2
-        //$$val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
-        //#endif
         val readback = Runnable {
             buffer.use { buffer ->
-                //#if MC<26.2
-                //$$commandEncoder.mapBuffer(buffer, true, false)
-                //#else
                 buffer.map(true, false)
-                //#endif
                     .use { read ->
-                        val image = NativeImage(width, height, false)
-                        for (y in 0 until height) {
-                            val rowOffset = y * width * pixelSize
-                            val destY = height - y - 1
-                            for (x in 0 until width) {
-                                val abgr = read.data().getInt(rowOffset + x * pixelSize)
-                                image.setPixelABGR(x, destY, abgr)
-                            }
-                        }
-                        callback(image)
+                        val pixels = IntArray(width * height)
+                        read.data().asIntBuffer().get(pixels)
+                        callback(pixels, width, height)
                     }
             }
         }
@@ -376,25 +341,5 @@ object TooltipScreenshot {
         drawComponents = null
         drawTooltipStyle = null
         padding = BASE_PADDING
-    }
-
-    private fun nativeImageToPngBytes(image: NativeImage): ByteArray {
-        val w = image.width
-        val h = image.height
-        val argbPixels = image.pixels
-        val buffered = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
-        buffered.setRGB(0, 0, w, h, argbPixels, 0, w)
-        val outputStream = ByteArrayOutputStream()
-        ImageIO.write(buffered, "png", outputStream)
-        return outputStream.toByteArray()
-    }
-
-    private fun setClipboard(pngBytes: ByteArray) {
-        try {
-            ClipboardProcess.copyPng(pngBytes)
-        } catch (e: Exception) {
-            System.err.println("[ZLS] Copying the tooltip screenshot to the clipboard failed.")
-            e.printStackTrace()
-        }
     }
 }

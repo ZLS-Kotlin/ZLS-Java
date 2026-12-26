@@ -11,21 +11,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-//#if MC<26.2
-//$$import net.minecraft.client.renderer.fog.FogRenderer;
-//$$import org.spongepowered.asm.mixin.gen.Accessor;
-//#endif
-
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
     @Shadow
     @Final
     private GuiRenderer guiRenderer;
-
-    //#if MC<26.2
-    //$$@Accessor("fogRenderer")
-    //$$public abstract FogRenderer zls$getFogRenderer();
-    //#endif
 
     @Inject(
         //#if MC<26.3
@@ -35,11 +25,7 @@ public abstract class GameRendererMixin {
         //#endif
         at = @At(
             value = "INVOKE",
-            //#if MC<26.2
-            //$$target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V",
-            //#else
             target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V",
-            //#endif
             shift = At.Shift.AFTER
         )
     )
