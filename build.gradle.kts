@@ -40,22 +40,20 @@ afterEvaluate {
         description = "Copies this version's non-shadowed JARs to main/jars"
 
         val outputDir = projectDir.resolve("../../jars").normalize()
+        val jarName = "${rootProject.name}-${version}+${project.platform.mcVersionStr}.jar"
         dependsOn(outputTaskName)
 
         from(tasks.named(outputTaskName)) {
             include("*.jar")
             exclude { it.name.contains(" 1.2") && it.name.contains("-all") }
-            rename {
-                "${rootProject.name}-${version}+${project.platform.mcVersionStr}.jar"
-            }
+            rename { jarName }
         }
         into(outputDir)
         val modsDir = providers.gradleProperty("modsDir.${project.platform.mcVersion}").orNull
         if (modsDir != null) {
-            val jars = source
             doLast {
                 project.copy {
-                    from(jars)
+                    from(outputDir.resolve(jarName))
                     into(modsDir)
                 }
             }
